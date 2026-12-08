@@ -268,18 +268,19 @@ GitHub Actions runs the same suite on Python 3.10 / 3.12 / 3.14 for every push a
 
 ### Keeping the changelog docx in sync · 让更新日志 docx 跟着代码走
 
-`CHANGELOG.md` is the single source of truth; `tools/changelog_sync.py` derives the version table of a `.docx` changelog from it, and a post-commit hook runs that sync automatically.
-`CHANGELOG.md` 是唯一源头，`tools/changelog_sync.py` 由它生成 docx 里的版本表，提交后钩子会自动执行同步。
+`CHANGELOG.md` is the single source of truth; `tools/changelog_sync.py` derives `docs/changelog.docx` from it, and a post-commit hook runs that sync automatically. The docx lives in the repo, so the changelog is versioned alongside the code.
+`CHANGELOG.md` 是唯一源头，`tools/changelog_sync.py` 由它生成 `docs/changelog.docx`，提交后钩子自动执行同步。docx 放在仓库里，更新日志随代码一起被版本管理。
 
 ```bash
 ./tools/install_git_hooks.sh              # enable once per clone · 每个 clone 启用一次
 python tools/changelog_sync.py            # sync now · 立刻同步
 python tools/changelog_sync.py --check    # exit 1 when stale, for CI · 滞后则退出码 1
 python tools/changelog_sync.py --force    # rewrite existing rows too · 连已有版本行一起重写
+python tools/changelog_sync.py --init     # rebuild the docx from scratch · 目标文件缺失时重建
 ```
 
-The hook never blocks a commit: if the commit touched `CHANGELOG.md` it syncs the docx, and if it touched code without touching the changelog it only prints a reminder. Existing rows are left as written, so hand-polished wording survives; set `CHANGELOG_DOCX` to point at a different target file.
-钩子不阻断提交：动了 `CHANGELOG.md` 就同步 docx，只动代码则只打印提醒；已有版本行默认不覆盖，手工润色过的措辞会保留；目标文件可用环境变量 `CHANGELOG_DOCX` 指定。
+The hook never blocks a commit: if the commit touched `CHANGELOG.md` it syncs the docx, and if it touched code without touching the changelog it only prints a reminder. Existing rows are left as written, so hand-polished wording survives. If a desktop copy still exists it is mirrored after each write; delete that copy and mirroring simply stops. Override with `CHANGELOG_DOCX` / `CHANGELOG_DOCX_MIRROR`.
+钩子不阻断提交：动了 `CHANGELOG.md` 就同步 docx，只动代码则只打印提醒；已有版本行默认不覆盖，手工润色的措辞会保留。桌面若还留着一份副本，每次写入后会镜像过去；把那份删掉，镜像就自然停止。路径可用 `CHANGELOG_DOCX` / `CHANGELOG_DOCX_MIRROR` 覆盖。
 
 ## Known limits · 已知局限
 

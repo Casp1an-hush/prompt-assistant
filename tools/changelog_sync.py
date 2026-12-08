@@ -13,7 +13,11 @@
     python tools/changelog_sync.py --check      # 只检查滞后，滞后返回 1
     python tools/changelog_sync.py --dry-run    # 只报告将要做的事
     python tools/changelog_sync.py --force      # 连已有版本行一起重写
+    python tools/changelog_sync.py --init       # 目标 docx 不存在时从零生成
     python tools/changelog_sync.py --docx /path/to/x.docx
+
+产物位置：默认写仓库内的 docs/changelog.docx（随代码进版本库）；如果桌面那份
+快捷副本还存在，保存后会自动镜像过去，让它不会落后。用 --no-mirror 关掉镜像。
 """
 
 from __future__ import annotations
@@ -22,18 +26,18 @@ import argparse
 import copy
 import os
 import re
+import shutil
 import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_CHANGELOG = ROOT / "CHANGELOG.md"
-DEFAULT_DOCX = Path(
-    os.environ.get(
-        "CHANGELOG_DOCX",
-        str(Path.home() / "Desktop" / "Prompt Assistant" / "Prompt Assistant 更新日志.docx"),
-    )
-)
+# 正式产物：仓库内 docs/changelog.docx，跟着代码一起被版本管理
+DEFAULT_DOCX = Path(os.environ.get("CHANGELOG_DOCX", str(ROOT / "docs" / "changelog.docx")))
+# 桌面那份是自己的快捷副本：存在就顺手镜像，删掉就自动不再镜像
+LEGACY_DESKTOP_DOCX = Path.home() / "Desktop" / "Prompt Assistant" / "Prompt Assistant 更新日志.docx"
+DEFAULT_MIRROR = Path(os.environ.get("CHANGELOG_DOCX_MIRROR", str(LEGACY_DESKTOP_DOCX)))
 
 BULLET_PREFIX = "• "
 # 版本标题：## v0.3.0 — 2026-12-08 （日期与破折号都可能缺失）
@@ -185,6 +189,40 @@ def _insert_row_before(table, index: int, source_row, values: tuple[str, str, li
     return row
 
 
+def init_docx(docx_path: Path) -> None:
+    """从零造一份空白更新日志：标题、副标题、三列表格。给 --init 用。"""
+    from docx import Document
+    from docx.oxml.ns import qn
+    from docx.shared import Pt
+
+    doc = Document()
+    style = doc.styles["Normal"]
+    style.font.name = "Songti SC"
+    style.font.size = Pt(9.5)
+    try:  # 中文字体要走 eastAsia，python-docx 没有直接入口
+        style.element.get_or_add_rPr().get_or_add_rFonts().set(qn("w:eastAsia"), "Songti SC")
+    except Exception:
+        pass
+
+    title = doc.add_paragraph()
+    title_run = title.add_run("Prompt Assistant · 更新日志 / Changelog")
+    title_run.bold = True
+    title_run.font.size = Pt(16)
+
+    subtitle = doc.add_paragraph()
+    sub_run = subtitle.add_run("本地提示词工作台的版本变更记录 · Version history of the local prompt workspace")
+    sub_run.font.size = Pt(9)
+
+    table = doc.add_table(rows=1, cols=3)
+    for cell, text in zip(table.rows[0].cells, ("版本 / Version", "日期 / Date", "主要更新 / Highlights")):
+        cell.text = text
+        for run in cell.paragraphs[0].runs:
+            run.bold = True
+
+    docx_path.parent.mkdir(parents=True, exist_ok=True)
+    doc.save(str(docx_path))
+
+
 def sync(docx_path: Path, changelog_path: Path, *, force: bool, dry_run: bool) -> dict:
     from docx import Document
 
@@ -196,6 +234,9 @@ def sync(docx_path: Path, changelog_path: Path, *, force: bool, dry_run: bool) -
     table = _find_table(doc)
     if table is None:
         raise SystemExit(f"{docx_path} 里找不到「版本 / 日期 / 主要更新」三列表格")
+
+    if not dry_run and len(table.rows) == 1:
+        table.add_row()  # 只有表头时先垫一行当格式模板，末尾会清掉空行
 
     existing = {_row_version(row): row for row in table.rows[1:] if _row_version(row)}
     report = {"added": [], "updated": [], "kept": [], "orphan": []}
@@ -220,7 +261,7 @@ def sync(docx_path: Path, changelog_path: Path, *, force: bool, dry_run: bool) -
                     break
             source = table.rows[1] if len(table.rows) > 1 else None
             if source is None:
-                raise SystemExit("表格只有表头，没有可作格式模板的数据行")
+                raise SystemExit("表格只有表头，没有可作格式模板的数据行；用 --init 重建文档")
             _insert_row_before(table, target, source, values)
             report["added"].append(version.version)
         elif force and [p.text for p in row.cells[2].paragraphs] != version.bullets:
@@ -237,6 +278,10 @@ def sync(docx_path: Path, changelog_path: Path, *, force: bool, dry_run: bool) -
     report["orphan"] = [v for v in existing if v not in known]
 
     if not dry_run and (report["added"] or report["updated"]):
+        # 清掉 --init 垫出来的空模板行
+        for row in list(table.rows[1:]):
+            if not any(cell.text.strip() for cell in row.cells):
+                table._tbl.remove(row._tr)
         doc.save(str(docx_path))
     return report
 
@@ -251,12 +296,22 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--check", action="store_true", help="只检查滞后，滞后返回 1")
     parser.add_argument("--dry-run", action="store_true", help="只报告，不写文件")
     parser.add_argument("--force", action="store_true", help="连已有版本行一并重写")
+    parser.add_argument("--init", action="store_true", help="目标 docx 不存在时从零生成")
+    parser.add_argument("--mirror", type=Path, default=DEFAULT_MIRROR, help="写入后的镜像副本路径")
+    parser.add_argument("--no-mirror", action="store_true", help="不写镜像副本")
     args = parser.parse_args(argv)
 
-    for path, hint in ((args.changelog, "CHANGELOG"), (args.docx, "更新日志 docx")):
-        if not path.exists():
-            print(f"✗ 找不到{hint}：{path}")
+    if not args.changelog.exists():
+        print(f"✗ 找不到 CHANGELOG：{args.changelog}")
+        return 2
+
+    if not args.docx.exists():
+        if not args.init:
+            print(f"✗ 找不到更新日志 docx：{args.docx}")
+            print("  用 --init 从 CHANGELOG 生成一份新的，或把已有文件放到该路径。")
             return 2
+        init_docx(args.docx)
+        print(f"✓ 已生成空白更新日志：{args.docx}")
 
     try:
         report = sync(args.docx, args.changelog, force=args.force, dry_run=args.dry_run or args.check)
@@ -276,6 +331,16 @@ def main(argv: list[str] | None = None) -> int:
         print("提示：docx 里有 CHANGELOG 未记录的版本（未改动）：" + "、".join(f"v{v}" for v in orphan))
     if not added and not updated:
         print(f"✓ 已是最新（{len(report['kept'])} 个版本一致）")
+
+    # 桌面那份只是快捷副本：存在才镜像，删掉就自然不再管
+    wrote = not (args.dry_run or args.check) and (added or updated)
+    if wrote and not args.no_mirror and args.mirror and args.mirror != args.docx:
+        if args.mirror.exists():
+            try:
+                shutil.copyfile(args.docx, args.mirror)
+                print(f"已镜像到：{args.mirror}")
+            except OSError as exc:
+                print(f"⚠️  镜像失败（不影响主文件）：{exc}")
 
     if args.check and (added or updated):
         return 1

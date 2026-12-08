@@ -162,3 +162,55 @@ def test_orphan_versions_are_reported_not_deleted(docx_path, tmp_path):
 
     # v0.2.1 在 CHANGELOG 中有、v0.1.0 没有；文档里只存在 v0.2.1，故不应有孤儿行
     assert report["orphan"] == []
+
+
+# ------------------------------------------------------------------ 产物位置与镜像
+
+
+def test_default_target_lives_inside_the_repo():
+    """产物必须落在仓库内，才能被版本管理——不能再写回桌面。"""
+    assert cs.DEFAULT_DOCX == cs.ROOT / "docs" / "changelog.docx"
+
+
+def test_init_builds_document_with_every_version(tmp_path):
+    changelog = tmp_path / "CHANGELOG.md"
+    changelog.write_text(SAMPLE, encoding="utf-8")
+    target = tmp_path / "new" / "changelog.docx"
+
+    code = cs.main(["--changelog", str(changelog), "--docx", str(target), "--init", "--no-mirror"])
+
+    assert code == 0
+    from docx import Document
+
+    doc = Document(str(target))
+    rows = doc.tables[0].rows
+    assert [r.cells[0].text for r in rows] == ["版本 / Version", "v0.3.0", "v0.2.1", "v0.1.0"]
+
+
+def test_main_mirrors_into_existing_copy(tmp_path):
+    changelog = tmp_path / "CHANGELOG.md"
+    changelog.write_text(SAMPLE, encoding="utf-8")
+    source = tmp_path / "changelog.docx"
+    mirror = tmp_path / "desktop-copy.docx"
+    cs.init_docx(source)
+    cs.init_docx(mirror)
+
+    code = cs.main(["--changelog", str(changelog), "--docx", str(source), "--mirror", str(mirror)])
+
+    assert code == 0
+    from docx import Document
+
+    assert len(Document(str(mirror)).tables[0].rows) == len(Document(str(source)).tables[0].rows)
+
+
+def test_missing_mirror_is_not_created(tmp_path):
+    """桌面副本被删掉后，同步不该凭空把它造回来。"""
+    changelog = tmp_path / "CHANGELOG.md"
+    changelog.write_text(SAMPLE, encoding="utf-8")
+    source = tmp_path / "changelog.docx"
+    cs.init_docx(source)
+    absent = tmp_path / "gone.docx"
+
+    cs.main(["--changelog", str(changelog), "--docx", str(source), "--mirror", str(absent)])
+
+    assert not absent.exists()
