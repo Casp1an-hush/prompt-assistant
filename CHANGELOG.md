@@ -3,6 +3,14 @@
 All notable changes to this project are documented here. Format follows Keep a Changelog; versions follow Semantic Versioning.
 本项目的所有重要变更都记录于此。格式遵循 Keep a Changelog，版本号遵循语义化版本。
 
+## v0.2.1 — 2026-12-08
+
+- **Restorable breakdown history / 拆解历史可直接恢复** — Each breakdown record now stores the full result (cards, edited prompts, markdown). Opening it from history restores the finished cards instead of only refilling the script and forcing another model call. 每条拆解记录现在保存完整结果（卡片、编辑过的提示词、Markdown）。从历史点开会直接恢复结果卡片，不再只回填剧本、逼你重跑一次模型。
+- **Breakdown cache / 拆解缓存** — Repeating the same script and style returns the cached result without another upstream call, the same way rewriting already worked. Cache hits are still recorded in history and marked as cached. 相同剧本与画风再次拆解会命中缓存，不再重复调用上游，行为与改写缓存一致；命中也会记入历史并标记为缓存。
+- **Chinese scene numbers / 中文数字场次** — Scene markers accept Chinese numerals as well as Arabic ones (`一-一`, `二-3`, `1-1`), matching the existing support for `第一集`. 场次号现在同时接受中文数字与阿拉伯数字（`一-一`、`二-3`、`1-1`），与此前已支持的「第一集」一致。
+- **JSON export / JSON 导出** — A second export button saves the breakdown (including in-place prompt edits) as structured JSON, alongside the existing Markdown. 新增第二个导出按钮，把拆解结果（含原地编辑过的提示词）保存为结构化 JSON，与原有的 Markdown 并列。
+- **Tests / 测试** — 84 passing, up from 74; added coverage for cache namespacing, full-result restore, Chinese scene parsing and JSON export. 84 项通过（原 74 项）；新增缓存命名空间、完整结果恢复、中文场次解析与 JSON 导出的测试。
+
 ## v0.2.0 — 2026-11-23
 
 - **Script breakdown / 剧本拆解** — New view: paste a script split into `第X集 X-Y` scenes and get character model cards, scene plates and prop plates, each carrying a ready-to-use image prompt. 新增剧本拆解视图：粘贴按「第X集 X-Y」分段的剧本，输出人物模卡、场景图、道具图，每张都附可直接出图的提示词。

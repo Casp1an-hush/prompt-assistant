@@ -136,10 +136,10 @@ The product name "Prompt Assistant" is identical in all three languages. Full co
 ## Features · 功能亮点
 
 - **Scene inference / 戏份判定** — The model decides the scene from your text; "Change scene" is there only for fine-tuning. 模型根据你的文字判定戏份，「换个戏份」只用于微调。
-- **Script breakdown / 剧本拆解** — Paste a script split into `第X集 X-Y` scenes and get character model cards, scene plates and prop plates, each with a ready-to-use image prompt. 粘贴按「第X集 X-Y」分段的剧本，自动列出人物模卡、场景图、道具图，每张都附可直接出图的提示词。
+- **Script breakdown / 剧本拆解** — Paste a script split into `第X集 X-Y` scenes (Arabic or Chinese numerals both work) and get character model cards, scene plates and prop plates, each with a ready-to-use image prompt. 粘贴按「第X集 X-Y」分段的剧本（阿拉伯数字或中文数字均可），自动列出人物模卡、场景图、道具图，每张都附可直接出图的提示词。
 - **Structured output / 结构化输出** — A four-section protocol (scene / reason / prompt / changes) parsed by a streaming state machine. 四段协议（戏份 / 依据 / 提示词 / 改动），由流式状态机解析。
 - **Live SSE streaming / SSE 流式输出** — `start → meta → delta×N → done`, with incremental scene detection. `start → meta → delta×N → done`，戏份一旦判定立即推送。
-- **Local cache & history / 本地缓存与历史** — SQLite-backed cache and history; nothing uploaded. SQLite 缓存与历史，不上传任何内容。
+- **Local cache & history / 本地缓存与历史** — SQLite-backed cache (rewrites and breakdowns) and history; breakdown records store the full result, so opening one restores the cards instead of rerunning the model. Nothing uploaded. SQLite 缓存（改写与拆解）与历史；拆解记录保存完整结果，点开即恢复卡片、不用重跑模型。不上传任何内容。
 - **Demo mode / 演示模式** — Full offline experience with no key, no network and no signup. 无需 key、无需联网、无需注册即可完整体验。
 - **Trilingual interface / 三语界面** — Switch the whole interface between Simplified Chinese, Traditional Chinese and English from the top bar; the choice is remembered, and server errors are rendered in the selected language. 顶部可切换简体 / 繁體 / English，选择会被记住，服务端报错也按当前语言显示。
 
@@ -184,8 +184,8 @@ Up to 30,000 characters per run. 单次上限 3 万字。
 | 国漫 | 书法性线条、矿物色、五至六成留白、宣纸绢本质感 |
 | 次世代CG | 院线级 CG、物理全局光照、体积雾与空气透视、85mm 浅景深 |
 
-**导出 / Export** — one click produces a Markdown asset sheet that can be handed straight to an artist.
-一键导出 Markdown 资产清单，可直接交给美术。
+**导出 / Export** — one click produces a Markdown asset sheet that can be handed straight to an artist, or a structured JSON file for downstream tools. Both include any prompt edits you made in place.
+一键导出可直接交给美术的 Markdown 资产清单，或供程序继续处理的结构化 JSON；两者都包含你在页面上原地改过的提示词。
 
 ## Tech · 技术实现
 
@@ -208,7 +208,9 @@ A clean FastAPI service with deliberately simple, auditable components.
 | GET | `/api/options` | Dropdown options, feature flags, backgrounds · 下拉选项、功能开关、背景 |
 | POST | `/api/stream` | Main SSE endpoint: `start → meta → delta×N → done` · 主 SSE 接口 |
 | POST | `/api/rewrite` | Synchronous rewrite · 同步改写 |
-| POST | `/api/breakdown` | Script → asset cards with image prompts and Markdown · 剧本拆解：返回人物模卡 / 场景图 / 道具图 |
+| POST | `/api/breakdown` | Script → asset cards with image prompts and Markdown (cached by script + style) · 剧本拆解：返回人物模卡 / 场景图 / 道具图，按剧本与画风缓存 |
+| POST | `/api/breakdown/markdown` | Rebuild Markdown from (possibly edited) cards · 用编辑后的卡片重新生成 Markdown |
+| POST | `/api/breakdown/json` | Export edited cards as structured JSON · 把编辑后的卡片导出为结构化 JSON |
 | GET | `/api/history?limit=20` | History list · 历史列表 |
 | GET / DELETE | `/api/history/{id}` | Detail / delete · 详情 / 删除 |
 | DELETE | `/api/history` | Clear history · 清空历史 |

@@ -37,7 +37,8 @@ CREATE TABLE IF NOT EXISTS requests (
     status        TEXT,
     error         TEXT,
     cached        INTEGER DEFAULT 0,
-    kind          TEXT DEFAULT 'rewrite'
+    kind          TEXT DEFAULT 'rewrite',
+    result_json   TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_requests_created ON requests(created_at DESC);
 CREATE TABLE IF NOT EXISTS cache (
@@ -58,10 +59,12 @@ def _connect() -> sqlite3.Connection:
 def init_db() -> None:
     with _lock, closing(_connect()) as conn:
         conn.executescript(_SCHEMA)
-        # 老库补列：kind 用来区分改写记录与拆解记录
+        # 老库补列：kind 区分改写与拆解；result_json 存完整拆解卡片，供历史直接恢复
         columns = {row["name"] for row in conn.execute("PRAGMA table_info(requests)")}
         if "kind" not in columns:
             conn.execute("ALTER TABLE requests ADD COLUMN kind TEXT DEFAULT 'rewrite'")
+        if "result_json" not in columns:
+            conn.execute("ALTER TABLE requests ADD COLUMN result_json TEXT")
         conn.commit()
 
 
@@ -73,6 +76,13 @@ def cache_key(params: dict) -> str:
     fields = ("prompt", "model", "scene_type", "style", "ratio", "duration")
     raw = json.dumps({k: params.get(k, "") for k in fields}, ensure_ascii=False, sort_keys=True)
     return hashlib.sha256(raw.encode("utf-8")).hexdigest()
+
+
+def breakdown_cache_key(text: str, style: str) -> str:
+    """拆解缓存单独命名空间，避免与改写缓存撞 key。"""
+    raw = json.dumps({"kind": "breakdown", "text": text, "style": style},
+                     ensure_ascii=False, sort_keys=True)
+    return "bd:" + hashlib.sha256(raw.encode("utf-8")).hexdigest()
 
 
 def cache_get(key: str):
@@ -104,6 +114,7 @@ def log_request(record: dict) -> None:
         "id", "created_at", "model", "scene_type", "style", "ratio", "duration",
         "input", "scene", "reason", "result_prompt", "changes_json",
         "latency_ms", "prompt_tokens", "completion_tokens", "status", "error", "cached", "kind",
+        "result_json",
     )
     values = [record.get(c) for c in columns]
     with _lock, closing(_connect()) as conn:
@@ -156,6 +167,11 @@ def history_get(item_id: str):
         data["changes"] = json.loads(data.pop("changes_json") or "[]")
     except json.JSONDecodeError:
         data["changes"] = []
+    # 拆解记录存整份结果，回来时直接恢复卡片，不用重跑模型
+    try:
+        data["result"] = json.loads(data.pop("result_json") or "null")
+    except json.JSONDecodeError:
+        data["result"] = None
     return data
 
 

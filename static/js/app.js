@@ -10,7 +10,7 @@ import {
   $, toast, sceneIcon, highlight, copyText,
   downloadText, formatTime, fullText,
 } from './ui.js';
-import { initBreakdown, refreshBreakdown } from './breakdown.js';
+import { initBreakdown, refreshBreakdown, restoreBreakdown } from './breakdown.js';
 import { initI18n, t, tr, onLangChange, setLang, getLang, LANGS } from './i18n.js';
 
 const EXAMPLES = [
@@ -618,12 +618,14 @@ async function openHistoryItem(id) {
   try {
     const detail = await getHistoryItem(id);
     if (detail.kind === 'breakdown') {
-      // 拆解记录：把剧本放回拆解页，方便重新跑一次
+      // 拆解记录：新记录存了整份结果，直接恢复卡片，不用重跑模型；
+      // 老记录只有剧本，退回原来的回填行为。
       switchView('breakdown');
       $('bdText').value = detail.input || '';
       if (detail.style) $('bdStyle').value = detail.style;
-      refreshBreakdown();
       $('bdText').dispatchEvent(new Event('input'));
+      const restored = restoreBreakdown(detail.result, detail.style);
+      if (!restored) refreshBreakdown();
       toast(t('toast.revisited'));
       return;
     }

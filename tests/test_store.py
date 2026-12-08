@@ -2,6 +2,7 @@
 """数据层测试：缓存命中 / 过期 / 关闭，以及历史增删查。全部走临时 DB。"""
 from __future__ import annotations
 
+import json
 import time
 
 import store
@@ -100,3 +101,30 @@ def test_history_crud():
 def test_new_id_is_unique():
     ids = {store.new_id() for _ in range(1000)}
     assert len(ids) == 1000
+
+
+def test_breakdown_cache_key_is_namespaced():
+    """拆解缓存 key 与改写缓存隔离，且随文本与画风变化。"""
+    assert store.breakdown_cache_key("剧本", "2D") != store.cache_key({"prompt": "剧本"})
+    assert store.breakdown_cache_key("剧本", "2D") == store.breakdown_cache_key("剧本", "2D")
+    assert store.breakdown_cache_key("剧本", "2D") != store.breakdown_cache_key("剧本", "3D")
+    assert store.breakdown_cache_key("剧本", "2D") != store.breakdown_cache_key("别的", "2D")
+
+
+def test_history_get_restores_full_result():
+    """拆解历史存整份结果，回来直接恢复卡片。"""
+    result = {"characters": [{"name": "林晚"}], "scenes": [], "props": []}
+    record = _record("bd-001", "剧本")
+    record.update({"kind": "breakdown", "result_json": json.dumps(result, ensure_ascii=False)})
+    store.log_request(record)
+    detail = store.history_get("bd-001")
+    assert detail["kind"] == "breakdown"
+    assert detail["result"] == result
+    assert "result_json" not in detail  # 内部列不暴露给前端
+
+
+def test_history_get_without_result_is_safe():
+    record = _record("bd-002", "老记录")
+    record.update({"kind": "breakdown"})
+    store.log_request(record)
+    assert store.history_get("bd-002")["result"] is None

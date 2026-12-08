@@ -24,8 +24,10 @@ MAX_CHARS = 30000
 #   1-2             ← 每集有多少场不固定
 #   （正文）
 # 硬性要求：集名单独一行、每个场次号单独一行。
+# 场次同时接受阿拉伯数字与中文数字（1-1、一-一、二-3、10-2 等），与集名的数字习惯保持一致。
 _EPISODE_RE = re.compile(r"^\s*第\s*[0-9一二三四五六七八九十百]+\s*集\s*$", re.M)
-_SCENE_RE = re.compile(r"^\s*(\d+)\s*[-－—]\s*(\d+)\s*$", re.M)
+_NUM = r"[0-9一二三四五六七八九十百零两]"
+_SCENE_RE = re.compile(r"^\s*({0})\s*[-－—]\s*({0})\s*$".format(_NUM), re.M)
 
 SYSTEM = """你是影视与漫剧的美术资产拆解师。用户会给你分好段的剧本：集名「第一集」单独一行，场次号「1-1」也单独一行，后面跟正文，你要从中抽取所有需要制作的美术资产，输出 JSON。
 
@@ -318,6 +320,17 @@ def to_markdown(result: dict, style: str) -> str:
     section("场景图", result.get("scenes", []), render_scene)
     section("道具图", result.get("props", []), render_prop)
     return "\n".join(lines).strip() + "\n"
+
+
+def to_json(result: dict, style: str) -> str:
+    """导出为可直接给程序消费的 JSON（含编辑后的提示词）。"""
+    payload = {
+        "style": style or "",
+        "characters": result.get("characters", []),
+        "scenes": result.get("scenes", []),
+        "props": result.get("props", []),
+    }
+    return json.dumps(payload, ensure_ascii=False, indent=2) + "\n"
 
 
 # ---------------------------------------------------------------- 演示模式

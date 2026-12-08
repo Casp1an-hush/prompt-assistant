@@ -60,6 +60,7 @@ function bind() {
     box.focus();
   });
   $('bdExport').addEventListener('click', exportMarkdown);
+  $('bdExportJson').addEventListener('click', exportJson);
   document.querySelectorAll('.bd-tab').forEach((tab) => {
     tab.addEventListener('click', () => switchTab(tab.dataset.tab));
   });
@@ -67,7 +68,8 @@ function bind() {
 
 function updateCount() {
   const text = $('bdText').value;
-  const segments = (text.match(/^\s*\d+\s*[-－—]\s*\d+\s*$/gm) || []).length;
+  // 场次号同时接受阿拉伯数字与中文数字，与后端 breakdown._SCENE_RE 保持一致
+  const segments = (text.match(/^\s*[0-9一二三四五六七八九十百零两]+\s*[-－—]\s*[0-9一二三四五六七八九十百零两]+\s*$/gm) || []).length;
   $('bdCount').textContent = `${t('count.chars', { n: text.trim().length })} · ${t('count.segments', { n: segments })}`;
 }
 
@@ -307,6 +309,15 @@ function buildCard(card) {
 
 /* ---------------------------------------------------------------- 导出 */
 
+function exportPayload() {
+  return {
+    characters: state.result.characters,
+    scenes: state.result.scenes,
+    props: state.result.props,
+    style: state.style,
+  };
+}
+
 async function exportMarkdown() {
   if (!state.result) {
     notice(t('bd.nothingToExport'));
@@ -316,12 +327,7 @@ async function exportMarkdown() {
     const res = await fetch('/api/breakdown/markdown', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        characters: state.result.characters,
-        scenes: state.result.scenes,
-        props: state.result.props,
-        style: state.style,
-      }),
+      body: JSON.stringify(exportPayload()),
     });
     const data = await res.json();
     if (!res.ok || !data.markdown) {
@@ -330,6 +336,29 @@ async function exportMarkdown() {
     }
     downloadText(t('bd.filename'), data.markdown);
     toast(t('toast.mdExported'));
+  } catch (error) {
+    notice(t('error.fetch', { msg: error.message }));
+  }
+}
+
+async function exportJson() {
+  if (!state.result) {
+    notice(t('bd.nothingToExport'));
+    return;
+  }
+  try {
+    const res = await fetch('/api/breakdown/json', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(exportPayload()),
+    });
+    const data = await res.json();
+    if (!res.ok || !data.json) {
+      notice(data.error || t('bd.failed'));
+      return;
+    }
+    downloadText(t('bd.filenameJson'), data.json);
+    toast(t('toast.jsonExported'));
   } catch (error) {
     notice(t('error.fetch', { msg: error.message }));
   }
@@ -363,6 +392,21 @@ function hideNotice() {
   el.textContent = '';
 }
 
+
+/** 从历史记录恢复整份拆解结果，不需要重新调用模型。 */
+export function restoreBreakdown(result, style) {
+  if (!result || !Array.isArray(result.characters)) return false;
+  state.result = result;
+  state.style = style || result.style || '';
+  state.selected = { characters: 0, scenes: 0, props: 0 };
+  state.tab = ['characters', 'scenes', 'props'].find((key) => (result[key] || []).length) || 'characters';
+  hideNotice();
+  render();
+  document.querySelectorAll('.bd-tab').forEach((button) => {
+    button.classList.toggle('active', button.dataset.tab === state.tab);
+  });
+  return true;
+}
 
 /** 切换语言后重绘已生成的结果（正文是模型输出的中文，不翻译）。 */
 export function refreshBreakdown() {

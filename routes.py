@@ -239,6 +239,28 @@ def breakdown_script(req: BreakdownRequest):
         )
 
     started = time.time()
+    key = store.breakdown_cache_key(req.text, req.style)
+    cached = store.cache_get(key)
+
+    if cached:
+        # 命中缓存：直接返回整份结果（含 markdown / segments），不再调用模型。
+        # 同样写一条历史，让用户看得见这次访问，并标记 cached=1。
+        store.log_request({
+            "id": store.new_id(),
+            "created_at": started,
+            "kind": "breakdown",
+            "model": req.style,
+            "style": req.style,
+            "input": req.text,
+            "changes_json": json.dumps(cached.get("counts", {}), ensure_ascii=False),
+            "result_json": json.dumps(cached, ensure_ascii=False),
+            "latency_ms": 0,
+            "status": "ok",
+            "cached": 1,
+        })
+        log.info("breakdown cache hit style=%s chars=%d", req.style, len(req.text))
+        return {**cached, "request_id": store.new_id(), "cached": True, "latency_ms": 0}
+
     try:
         result, usage = llm.breakdown_sync(req.text, req.style)
     except Exception as exc:  # noqa: BLE001
@@ -254,6 +276,15 @@ def breakdown_script(req: BreakdownRequest):
         "scenes": len(result["scenes"]),
         "props": len(result["props"]),
     }
+    payload = {
+        **result,
+        "style": req.style,
+        "demo": config.demo_mode(),
+        "markdown": breakdown.to_markdown(result, req.style),
+        "segments": breakdown.segments(req.text),
+        "counts": counts,
+    }
+    store.cache_put(key, payload)
     store.log_request({
         "id": store.new_id(),
         "created_at": started,
@@ -262,6 +293,7 @@ def breakdown_script(req: BreakdownRequest):
         "style": req.style,
         "input": req.text,
         "changes_json": json.dumps(counts, ensure_ascii=False),
+        "result_json": json.dumps(payload, ensure_ascii=False),
         "latency_ms": latency,
         "status": "ok",
         "cached": 0,
@@ -269,17 +301,10 @@ def breakdown_script(req: BreakdownRequest):
     log.info(
         "breakdown chars=%d style=%s chars_cards=%d scenes=%d props=%d latency=%dms",
         len(req.text), req.style,
-        len(result["characters"]), len(result["scenes"]), len(result["props"]), latency,
+        counts["characters"], counts["scenes"], counts["props"], latency,
     )
-    return {
-        **result,
-        "style": req.style,
-        "demo": config.demo_mode(),
-        "markdown": breakdown.to_markdown(result, req.style),
-        "segments": breakdown.segments(req.text),
-        "latency_ms": latency,
-        "usage": usage,
-    }
+    return {**payload, "request_id": store.new_id(), "cached": False, "latency_ms": latency,
+            "usage": usage}
 
 
 class MarkdownRequest(BaseModel):
@@ -298,6 +323,17 @@ def breakdown_markdown(req: MarkdownRequest):
         "props": req.props,
     }
     return {"markdown": breakdown.to_markdown(result, req.style)}
+
+
+@router.post("/breakdown/json")
+def breakdown_json(req: MarkdownRequest):
+    """把（可能已被用户修改过的）卡片导出为 JSON，供程序继续处理。"""
+    result = {
+        "characters": req.characters,
+        "scenes": req.scenes,
+        "props": req.props,
+    }
+    return {"json": breakdown.to_json(result, req.style)}
 
 
 # ---------------------------------------------------------------- 历史

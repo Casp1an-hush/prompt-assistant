@@ -799,6 +799,7 @@
 }
 
 .bd-tabs { display: flex; gap: 6px; }
+.bd-exports { display: flex; gap: 8px; flex-wrap: wrap; }
 
 .bd-tab {
   border: 1px solid var(--line);

@@ -136,3 +136,31 @@ def test_demo_result_is_labelled():
     result = breakdown.demo_result(SCRIPT, "国漫")
     assert "演示" in result["characters"][0]["name"]
     assert "演示" in result["characters"][0]["prompt"] or "演示" in result["characters"][0]["appearance"]
+
+
+def test_segments_accept_chinese_scene_numbers():
+    """场次号与集名一样支持中文数字，混写也可以。"""
+    text = "第一集\n一-一\n正文正文正文\n一-二\n正文\n\n第二集\n二-3\n正文正文"
+    assert breakdown.segments(text) == ["第一集 一-一", "第一集 一-二", "第二集 二-3"]
+
+
+def test_validate_accepts_chinese_scene_numbers():
+    text = "第一集\n一-一\n" + "雨夜，林晚冲上天台，栏杆边站着一个人。" * 3
+    assert breakdown.validate_script(text) == []
+
+
+def test_segments_ignore_numbers_inside_dialogue():
+    """正文里出现的「3-4 号」不会被误判为场次。"""
+    text = "第一集\n1-1\n林晚说会议室在 3-4 号。" + "正文。" * 10
+    assert breakdown.segments(text) == ["第一集 1-1"]
+
+
+def test_json_export_contains_edited_prompt():
+    result = breakdown.parse(json.dumps(MODEL_JSON, ensure_ascii=False))
+    breakdown.attach_prompts(result, "3D")
+    result["characters"][0]["prompt"] = "改过的提示词"
+    text = breakdown.to_json(result, "3D")
+    data = json.loads(text)
+    assert data["style"] == "3D"
+    assert data["characters"][0]["prompt"] == "改过的提示词"
+    assert "scenes" in data and "props" in data
