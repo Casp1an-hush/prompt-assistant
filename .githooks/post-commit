@@ -17,10 +17,15 @@ PY="$ROOT/.venv/bin/python"
 [ -x "$PY" ] || PY=$(command -v python3) || exit 0
 
 CHANGED=$(git show --pretty="" --name-only HEAD 2>/dev/null)
+SUBJECT=$(git log -1 --pretty=%s 2>/dev/null)
 
 if printf '%s\n' "$CHANGED" | grep -qx 'CHANGELOG.md'; then
   "$PY" "$ROOT/tools/changelog_sync.py" || echo "⚠️  更新日志同步没成功（不影响本次提交，可稍后手动跑 tools/changelog_sync.py）"
 elif printf '%s\n' "$CHANGED" | grep -Eq '\.(py|js|html|css)$'; then
+  # 纯工程维护类提交（重构、测试、CI、样式）不对用户可见，不必每次催着写 changelog
+  case "$SUBJECT" in
+    chore*|docs*|test*|ci*|style*|build*|refactor*) exit 0 ;;
+  esac
   echo ""
   echo "⚠️  这次提交改了代码，但 CHANGELOG.md 没动 —— 更新日志会落后于代码。"
   echo "   补一条 changelog 后运行：.venv/bin/python tools/changelog_sync.py"

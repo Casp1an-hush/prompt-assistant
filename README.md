@@ -279,8 +279,8 @@ python tools/changelog_sync.py --force    # rewrite existing rows too · 连已�
 python tools/changelog_sync.py --init     # rebuild the docx from scratch · 目标文件缺失时重建
 ```
 
-The hook never blocks a commit: if the commit touched `CHANGELOG.md` it syncs the docx, and if it touched code without touching the changelog it only prints a reminder. Existing rows are left as written, so hand-polished wording survives. If a desktop copy still exists it is mirrored after each write; delete that copy and mirroring simply stops. Override with `CHANGELOG_DOCX` / `CHANGELOG_DOCX_MIRROR`.
-钩子不阻断提交：动了 `CHANGELOG.md` 就同步 docx，只动代码则只打印提醒；已有版本行默认不覆盖，手工润色的措辞会保留。桌面若还留着一份副本，每次写入后会镜像过去；把那份删掉，镜像就自然停止。路径可用 `CHANGELOG_DOCX` / `CHANGELOG_DOCX_MIRROR` 覆盖。
+The hook never blocks a commit: if the commit touched `CHANGELOG.md` it syncs the docx, and if it touched code without touching the changelog it only prints a reminder. Engineering-only commits (`chore` / `docs` / `test` / `ci` / `style` / `build` / `refactor`) stay silent. Existing rows are left as written, so hand-polished wording survives. If a desktop copy still exists it is mirrored after each write; delete that copy and mirroring simply stops. Override with `CHANGELOG_DOCX` / `CHANGELOG_DOCX_MIRROR`.
+钩子不阻断提交：动了 `CHANGELOG.md` 就同步 docx，只动代码则只打印提醒；`chore` / `docs` / `test` / `ci` / `style` / `build` / `refactor` 这类纯工程提交不打扰。已有版本行默认不覆盖，手工润色的措辞会保留。桌面若还留着一份副本，每次写入后会镜像过去；把那份删掉，镜像就自然停止。路径可用 `CHANGELOG_DOCX` / `CHANGELOG_DOCX_MIRROR` 覆盖。
 
 ## Known limits · 已知局限
 
