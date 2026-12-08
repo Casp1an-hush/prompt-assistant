@@ -15,7 +15,7 @@ from fastapi.staticfiles import StaticFiles
 
 import config
 import store
-from routes import router
+from routes import router, v1
 
 config.ensure_dirs()
 
@@ -50,6 +50,7 @@ async def no_cache_static(request, call_next):
 
 
 app.include_router(router)
+app.include_router(v1)
 app.mount("/static", StaticFiles(directory=str(config.STATIC_DIR)), name="static")
 
 

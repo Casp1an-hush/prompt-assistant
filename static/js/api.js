@@ -37,6 +37,22 @@ export const getHistoryItem = (id) => request(`/api/history/${encodeURIComponent
 export const deleteHistoryItem = (id) => request(`/api/history/${encodeURIComponent(id)}`, { method: 'DELETE' });
 export const clearHistory = (kind = '') => request(`/api/history${kind ? `?kind=${encodeURIComponent(kind)}` : ''}`, { method: 'DELETE' });
 
+/* v0.3.0 个人提示词库 / Personal prompt library */
+const LIB = '/api/v1/prompts';
+export const libList = (tag = '') => request(LIB + (tag ? `?tag=${encodeURIComponent(tag)}` : ''));
+export const libCreate = (payload) => request(LIB, {
+  method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload),
+});
+export const libUpdate = (id, patch) => request(`${LIB}/${encodeURIComponent(id)}`, {
+  method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(patch),
+});
+export const libDelete = (id) => request(`${LIB}/${encodeURIComponent(id)}`, { method: 'DELETE' });
+export const libEffective = () => request(`${LIB}/effective`);
+export const libImport = (items) => request(`${LIB}/import`, {
+  method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ items }),
+});
+export const libExportUrl = LIB + '/export';
+
 export const rewriteSync = (payload, signal) => request('/api/rewrite', {
   method: 'POST',
   headers: { 'Content-Type': 'application/json' },

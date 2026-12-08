@@ -46,7 +46,7 @@
         <button class="nav-item" data-view="breakdown" type="button"><span class="nav-dot"></span><span data-i18n="nav.breakdown">剧本拆解</span></button>
         <button class="nav-item" data-view="history" type="button"><span class="nav-dot"></span><span data-i18n="nav.history">历史记录</span></button>
         <button class="nav-item soon" data-soon="模板库" type="button"><span class="nav-dot"></span><span data-i18n="nav.templates">模板库</span><span class="nav-soon">soon</span></button>
-        <button class="nav-item soon" data-soon="收藏" type="button"><span class="nav-dot"></span><span data-i18n="nav.favorites">收藏</span><span class="nav-soon">soon</span></button>
+        <button class="nav-item" data-view="library" type="button"><span class="nav-dot"></span><span data-i18n="nav.favorites">收藏</span></button>
         <button class="nav-item soon" data-soon="多模型对比" type="button"><span class="nav-dot"></span><span data-i18n="nav.compare">多模型对比</span><span class="nav-soon">soon</span></button>
       </div>
       <p class="nav-group-title nav-group-title--second" data-i18n="nav.settings">设置</p>
@@ -286,6 +286,81 @@
             </div>
           </section>
         </div>
+      </section>
+
+      <!-- 视图 04：提示词库 / Prompt library -->
+      <section class="view" id="view-library" aria-label="提示词库">
+        <div class="page-head">
+          <div>
+            <p class="eyebrow" data-i18n="lib.eyebrow">个人提示词库</p>
+            <h1 data-i18n="lib.title">收藏好提示词，让改写越来越像你</h1>
+            <p class="page-sub" data-i18n="lib.subtitle">收藏的条目按评分排序，清洗后作为参考范例注入改写；不会上传，也不进系统指令。</p>
+          </div>
+        </div>
+
+        <div class="lib-toolbar">
+          <div class="lib-search-wrap">
+            <input id="libSearch" class="lib-search" type="search" data-i18n-ph="lib.searchPh" placeholder="按标签筛选…" />
+          </div>
+          <div class="lib-actions">
+            <button class="tool-btn" id="libAddBtn" type="button" data-i18n="lib.add">新增</button>
+            <button class="tool-btn" id="libImportBtn" type="button" data-i18n="lib.import">导入</button>
+            <button class="tool-btn" id="libExportBtn" type="button" data-i18n="lib.export">导出</button>
+            <input id="libImportFile" type="file" accept="application/json,.json" hidden />
+          </div>
+        </div>
+
+        <div class="lib-inject-note" id="libInjectNote">
+          <span class="lib-inject-dot"></span>
+          <span id="libInjectText" data-i18n="lib.injectOn">注入已开启：改写时自动带上评分最高的几条参考范例。</span>
+          <button class="link-btn" id="libEffectiveBtn" type="button" data-i18n="lib.viewEffective">查看本次注入</button>
+        </div>
+
+        <div class="lib-editor" id="libEditor" hidden>
+          <div class="lib-editor-head">
+            <h2 id="libEditorTitle" data-i18n="lib.editorNew">新增提示词</h2>
+            <button class="icon-btn" id="libEditorClose" type="button" aria-label="关闭">×</button>
+          </div>
+          <label class="field">
+            <span data-i18n="lib.fieldText">提示词正文</span>
+            <textarea id="libText" rows="5" data-i18n-ph="lib.textPh" placeholder="粘贴一条优秀的提示词…"></textarea>
+          </label>
+          <div class="lib-field-row">
+            <label class="field">
+              <span data-i18n="lib.fieldSource">来源链接</span>
+              <input id="libSource" type="url" data-i18n-ph="lib.sourcePh" placeholder="https://…" />
+            </label>
+            <label class="field">
+              <span data-i18n="lib.fieldTags">标签（逗号分隔）</span>
+              <input id="libTags" type="text" data-i18n-ph="lib.tagsPh" placeholder="场景, 雨夜" />
+            </label>
+            <label class="field lib-score-field">
+              <span data-i18n="lib.fieldScore">评分 0–10</span>
+              <input id="libScore" type="number" min="0" max="10" step="1" value="5" />
+            </label>
+          </div>
+          <div class="lib-editor-foot">
+            <label class="checkline">
+              <input id="libEnabled" type="checkbox" checked />
+              <span data-i18n="lib.fieldEnabled">启用（参与注入）</span>
+            </label>
+            <div class="lib-editor-buttons">
+              <button class="tool-btn" id="libCancel" type="button" data-i18n="lib.cancel">取消</button>
+              <button class="primary-btn" id="libSave" type="button" data-i18n="lib.save">保存</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="lib-effective" id="libEffective" hidden>
+          <div class="lib-effective-head">
+            <h2 data-i18n="lib.effectiveTitle">本次将注入的参考范例</h2>
+            <button class="icon-btn" id="libEffectiveClose" type="button" aria-label="关闭">×</button>
+          </div>
+          <pre id="libEffectiveBody"></pre>
+        </div>
+
+        <div class="lib-list" id="libList"></div>
+        <p class="lib-empty" id="libEmpty" data-i18n="lib.empty">还没有收藏。点「新增」粘一条你喜欢的提示词，或导入备份。</p>
       </section>
     </main>
   </div>

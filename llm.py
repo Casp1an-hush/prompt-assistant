@@ -85,11 +85,28 @@ def _payload(system: str, prompt: str, stream: bool) -> dict:
         "model": config.DEEPSEEK_MODEL,
         "messages": [
             {"role": "system", "content": system},
-            {"role": "user", "content": "请改写下面这段提示词：\n\n{}".format(prompt)},
+            {"role": "user", "content": prompt},
         ],
         "temperature": 0.3,
         "stream": stream,
     }
+
+
+def _user_prompt(params: dict) -> str:
+    """组装 user 消息：改写指令 + 用户输入 + 可选的收藏参考范例。
+
+    P0 安全：个人提示词库来自外部收集，属于不可信文本。清洗后的注入块
+    只放进 user 消息，绝不进 system role——即便漏过清洗，也没有系统级
+    指令权限，无法劫持输出协议。
+    """
+    import promptlib
+
+    parts = ["请改写下面这段提示词：\n\n{}".format(params["prompt"])]
+    if config.PROMPT_LIBRARY_INJECT:
+        injection = promptlib.build_injection(config.PROMPT_LIBRARY_TOP_N)
+        if injection:
+            parts.append("\n\n---\n" + injection)
+    return "".join(parts)
 
 
 def _iter_sse(resp):
@@ -144,7 +161,7 @@ def rewrite_stream_events(params: dict, token: str | None = None):
             with requests.post(
                 config.DEEPSEEK_BASE + "/chat/completions",
                 headers=_headers(),
-                json=_payload(_system(params), params["prompt"], True),
+                json=_payload(_system(params), _user_prompt(params), True),
                 stream=True,
                 timeout=(10, config.REQUEST_TIMEOUT),
             ) as resp:
@@ -172,7 +189,7 @@ def rewrite_sync(params: dict):
         resp = requests.post(
             config.DEEPSEEK_BASE + "/chat/completions",
             headers=_headers(),
-            json=_payload(_system(params), params["prompt"], False),
+            json=_payload(_system(params), _user_prompt(params), False),
             timeout=(10, config.REQUEST_TIMEOUT),
         )
         if resp.status_code != 200:

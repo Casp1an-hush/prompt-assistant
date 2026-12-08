@@ -8,7 +8,7 @@ import time
 from pathlib import Path
 
 from fastapi import APIRouter
-from fastapi.responses import JSONResponse, StreamingResponse
+from fastapi.responses import JSONResponse, Response, StreamingResponse
 from pydantic import BaseModel
 from starlette.background import BackgroundTask
 
@@ -16,6 +16,7 @@ import config
 import breakdown
 import errors
 import llm
+import promptlib
 import rules
 import store
 
@@ -85,7 +86,7 @@ def options():
         "features": {
             "history": True,
             "templates": False,
-            "favorites": False,
+            "favorites": True,   # v0.3.0 个人提示词库已上线
             "compare": False,
         },
         "backgrounds": sorted(p.name for p in (config.STATIC_DIR / "backgrounds").glob("*.jpeg"))
@@ -361,3 +362,98 @@ def history_delete(item_id: str):
 @router.delete("/history")
 def history_clear(kind: str = ""):
     return {"deleted": store.history_clear(kind)}
+
+
+# ---------------------------------------------------------------- v0.3.0 个人提示词库
+# 新接口统一走 /api/v1/，不污染上面已发布的 /api/* 老契约。
+
+v1 = APIRouter(prefix="/api/v1/prompts", tags=["prompts"])
+
+
+class PromptCreate(BaseModel):
+    text: str
+    source_url: str = ""
+    tags: list[str] = []
+    score: int = 5
+    enabled: bool = True
+
+
+class PromptPatch(BaseModel):
+    text: str | None = None
+    source_url: str | None = None
+    tags: list[str] | None = None
+    score: int | None = None
+    enabled: bool | None = None
+
+
+class PromptImport(BaseModel):
+    items: list[dict] = []
+
+
+@v1.get("")
+def prompts_list(page: int = 1, per_page: int = 20, tag: str = ""):
+    return promptlib.list_all(page, per_page, tag)
+
+
+@v1.post("", status_code=201)
+def prompts_create(req: PromptCreate):
+    try:
+        item = promptlib.add(req.text, req.source_url, req.tags, req.score, req.enabled)
+    except ValueError as exc:
+        return JSONResponse({"error": str(exc), "code": "invalid_prompt"}, status_code=400)
+    return JSONResponse(item, status_code=201, headers={"Location": "/api/v1/prompts/" + item["id"]})
+
+
+# 静态路径必须在 /{item_id} 之前，否则会被当成 id 查数据库
+@v1.get("/effective")
+def prompts_effective():
+    items = promptlib.select(config.PROMPT_LIBRARY_TOP_N)
+    return {
+        "items": items,
+        "injection": promptlib.build_injection(config.PROMPT_LIBRARY_TOP_N),
+        "enabled": config.PROMPT_LIBRARY_INJECT,
+        "top_n": config.PROMPT_LIBRARY_TOP_N,
+    }
+
+
+@v1.get("/export")
+def prompts_export():
+    return JSONResponse(
+        json.loads(promptlib.export_json()),
+        headers={"Content-Disposition": 'attachment; filename="prompt-library.json"'},
+    )
+
+
+@v1.post("/import", status_code=201)
+def prompts_import(req: PromptImport):
+    try:
+        added = promptlib.import_json(json.dumps(req.items, ensure_ascii=False))
+    except ValueError as exc:
+        return JSONResponse({"error": str(exc), "code": "invalid_json"}, status_code=400)
+    return JSONResponse({"imported": len(added), "items": added}, status_code=201)
+
+
+@v1.get("/{item_id}")
+def prompts_get(item_id: str):
+    item = promptlib.get(item_id)
+    if not item:
+        return JSONResponse({"error": "找不到这条提示词"}, status_code=404)
+    return item
+
+
+@v1.patch("/{item_id}")
+def prompts_patch(item_id: str, req: PromptPatch):
+    fields = {k: v for k, v in req.model_dump().items() if v is not None}
+    try:
+        return promptlib.update(item_id, **fields)
+    except KeyError:
+        return JSONResponse({"error": "找不到这条提示词"}, status_code=404)
+    except ValueError as exc:
+        return JSONResponse({"error": str(exc), "code": "invalid_prompt"}, status_code=400)
+
+
+@v1.delete("/{item_id}", status_code=204)
+def prompts_delete(item_id: str):
+    if not promptlib.delete(item_id):
+        return JSONResponse({"error": "找不到这条提示词"}, status_code=404)
+    return Response(status_code=204)

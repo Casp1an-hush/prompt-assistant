@@ -31,7 +31,7 @@ STATIC_DIR = ROOT / "static"
 
 # 版本号的唯一来源；app.py、/api/health 与页面角标都读这里
 # Single source of truth for the version; read by app.py, /api/health and the page badge.
-VERSION = "0.2.1"
+VERSION = "0.3.0"
 
 # 显式指定路径，避免从别的目录启动时读不到 .env
 load_dotenv(ROOT / ".env")
@@ -49,6 +49,11 @@ MAX_CONCURRENCY = max(1, int(os.environ.get("MAX_CONCURRENCY", "2")))
 CACHE_TTL = float(os.environ.get("CACHE_TTL", "86400"))
 # dev：开放规则热重载接口；prod 保持关闭
 DEV_MODE = os.environ.get("DEV_MODE", "0") == "1"
+
+# v0.3.0 个人提示词库：是否把高分收藏注入改写请求，以及注入几条
+# 注入内容经清洗后只进 user 消息，不进 system role（见 llm._user_prompt）。
+PROMPT_LIBRARY_INJECT = os.environ.get("PROMPT_LIBRARY_INJECT", "1") == "1"
+PROMPT_LIBRARY_TOP_N = max(0, min(10, int(os.environ.get("PROMPT_LIBRARY_TOP_N", "3"))))
 
 
 def api_key() -> str:

@@ -139,6 +139,7 @@ The product name "Prompt Assistant" is identical in all three languages. Full co
 - **Script breakdown / 剧本拆解** — Paste a script split into `第X集 X-Y` scenes (Arabic or Chinese numerals both work) and get character model cards, scene plates and prop plates, each with a ready-to-use image prompt. 粘贴按「第X集 X-Y」分段的剧本（阿拉伯数字或中文数字均可），自动列出人物模卡、场景图、道具图，每张都附可直接出图的提示词。
 - **Structured output / 结构化输出** — A four-section protocol (scene / reason / prompt / changes) parsed by a streaming state machine. 四段协议（戏份 / 依据 / 提示词 / 改动），由流式状态机解析。
 - **Live SSE streaming / SSE 流式输出** — `start → meta → delta×N → done`, with incremental scene detection. `start → meta → delta×N → done`，戏份一旦判定立即推送。
+- **Personal prompt library / 个人提示词库** — Save prompts you find online, tag and rate them 0–10, and the highest-rated enabled ones are injected into rewrites as reference examples. Collected text is sanitized and placed only in the user message, never the system role; "View injection" shows exactly what was sent. 收藏网上看到的提示词，打标签、评 0–10 分，评分最高的启用条目会作为参考范例注入改写。收集的文本经清洗后只进用户消息、绝不进 system 角色；「查看本次注入」可核对实际发送内容。
 - **Local cache & history / 本地缓存与历史** — SQLite-backed cache (rewrites and breakdowns) and history; breakdown records store the full result, so opening one restores the cards instead of rerunning the model. Nothing uploaded. SQLite 缓存（改写与拆解）与历史；拆解记录保存完整结果，点开即恢复卡片、不用重跑模型。不上传任何内容。
 - **Demo mode / 演示模式** — Full offline experience with no key, no network and no signup. 无需 key、无需联网、无需注册即可完整体验。
 - **Trilingual interface / 三语界面** — Switch the whole interface between Simplified Chinese, Traditional Chinese and English from the top bar; the choice is remembered, and server errors are rendered in the selected language. 顶部可切换简体 / 繁體 / English，选择会被记住，服务端报错也按当前语言显示。
@@ -215,6 +216,10 @@ A clean FastAPI service with deliberately simple, auditable components.
 | GET / DELETE | `/api/history/{id}` | Detail / delete · 详情 / 删除 |
 | DELETE | `/api/history` | Clear history · 清空历史 |
 | POST | `/api/admin/reload` | Hot-reload rules (`DEV_MODE=1` only) · 热重载规则（仅开发模式） |
+| GET / POST | `/api/v1/prompts` | Prompt library: paginated list (filter by `tag`) / add · 提示词库：分页列表（可按 `tag` 筛选）/ 新增 |
+| PATCH / DELETE | `/api/v1/prompts/{id}` | Edit a prompt / delete it · 修改 / 删除一条提示词 |
+| GET | `/api/v1/prompts/effective` | Preview what will be injected into the next rewrite · 预览下次改写将注入的内容 |
+| GET / POST | `/api/v1/prompts/export` · `/api/v1/prompts/import` | Export / import the whole library as JSON · 整库 JSON 导出 / 导入 |
 
 ## Configuration · 配置
 
@@ -230,6 +235,8 @@ All in `.env` or environment variables; no code changes needed. 全部在 `.env`
 | `MAX_CONCURRENCY` | `2` | Max simultaneous rewrites · 同时最多几个改写请求 |
 | `CACHE_TTL` | `86400` | Cache TTL (s), `0` disables · 缓存有效期（秒），`0` 关闭 |
 | `DEV_MODE` | `0` | Enables rule hot-reload · 开启规则热重载 |
+| `PROMPT_LIBRARY_INJECT` | `1` | Inject saved prompts into rewrites; `0` disables · 注入收藏提示词；`0` 关闭 |
+| `PROMPT_LIBRARY_TOP_N` | `3` | How many top-rated prompts to inject (0–10) · 注入几条高分提示词（0–10） |
 
 Editing `rules_data.json` takes effect immediately via mtime-based reload. 改 `rules_data.json` 无需重启，按 mtime 自动生效。
 
@@ -247,6 +254,8 @@ Automated tests cover the core logic, fully isolated in temp directories — no 
 | `test_errors.py` | Status code → Chinese hint; key and raw response never leak · 状态码 → 中文提示；key 与原始报文不泄漏 |
 | `test_api.py` | Endpoint smoke tests · 接口冒烟 |
 | `test_demo.py` | Offline demo: four sections, parse round-trip, scene inference, chunked stream equals full parse · 离线演示：四段、解析往返、戏份判定、分块流式与整段一致 |
+| `test_promptlib.py` | Library CRUD, score ordering, sanitization against injection patterns, system-role isolation, import/export · 提示词库增删改查、评分排序、注入句清洗、system 角色隔离、导入导出 |
+| `test_promptlib_api.py` | `/api/v1/prompts` REST contract: pagination, tag filter, effective preview, 201/204 semantics · `/api/v1/prompts` REST 契约：分页、标签筛选、生效预览、201/204 语义 |
 
 ```bash
 pip install -r requirements-dev.txt

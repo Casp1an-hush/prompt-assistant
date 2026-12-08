@@ -46,6 +46,17 @@ CREATE TABLE IF NOT EXISTS cache (
     payload     TEXT NOT NULL,
     created_at  REAL NOT NULL
 );
+-- v0.3.0 个人提示词库：用户从外部收集、评分并启用的优秀提示词
+CREATE TABLE IF NOT EXISTS prompts (
+    id          TEXT PRIMARY KEY,
+    text        TEXT NOT NULL,
+    source_url  TEXT DEFAULT '',
+    tags        TEXT DEFAULT '[]',
+    score       INTEGER DEFAULT 5,
+    enabled     INTEGER DEFAULT 1,
+    created_at  REAL NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_prompts_score ON prompts(enabled, score DESC);
 """
 
 

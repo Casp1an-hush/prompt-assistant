@@ -11,6 +11,7 @@ import {
   downloadText, formatTime, fullText,
 } from './ui.js';
 import { initBreakdown, refreshBreakdown, restoreBreakdown } from './breakdown.js';
+import { initLibrary, refreshLibrary } from './library.js';
 import { initI18n, t, tr, onLangChange, setLang, getLang, LANGS } from './i18n.js';
 
 const EXAMPLES = [
@@ -280,10 +281,11 @@ function switchView(name) {
   document.querySelectorAll('.nav-item').forEach((button) => {
     if (!button.dataset.soon) button.classList.toggle('active', button.dataset.view === name);
   });
-  const titles = { rewrite: '改写', breakdown: '剧本拆解', history: '历史记录' };
+  const titles = { rewrite: '改写', breakdown: '剧本拆解', history: '历史记录', library: '收藏' };
   $('crumbCurrent').textContent = titles[name] || '改写';
   if (name === 'history') loadHistory();
   if (name === 'breakdown' && state.options) initBreakdown(state.options);
+  if (name === 'library') initLibrary();
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
@@ -824,6 +826,7 @@ function refreshAfterLangChange() {
   if (state.result) showResultMetaOnly();
   if ($('view-history').classList.contains('active')) loadHistory();
   if ($('view-breakdown').classList.contains('active')) refreshBreakdown();
+  if ($('view-library').classList.contains('active')) refreshLibrary();
 }
 
 /** 只刷新结果区里由语言决定的文字（正文本身是模型输出，不翻译）。 */

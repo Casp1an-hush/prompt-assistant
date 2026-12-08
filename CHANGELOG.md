@@ -3,6 +3,15 @@
 All notable changes to this project are documented here. Format follows Keep a Changelog; versions follow Semantic Versioning.
 本项目的所有重要变更都记录于此。格式遵循 Keep a Changelog，版本号遵循语义化版本。
 
+## v0.3.0 — 2026-12-08
+
+- **Personal prompt library / 个人提示词库** — A new Favorites view: save prompts you find online, tag them, rate them 0–10, enable or disable them, and import/export the whole library as JSON. Stored in local SQLite; nothing uploaded. 新增收藏视图：把网上看到的优秀提示词存进来，打标签、评 0–10 分、启用或停用，并可整库导入导出 JSON。存本地 SQLite，不上传。
+- **Score-driven injection / 评分驱动注入** — On each rewrite, the highest-rated enabled prompts are appended to the user message as reference examples (top 3 by default, configurable), so the same open-source build gradually adapts to your taste. 每次改写时，评分最高的启用条目会作为参考范例追加到用户消息（默认 3 条，可配置），让同一个开源版本逐渐贴合你的偏好。
+- **Prompt-injection defence (P0) / 注入攻击防护** — Collected prompts are untrusted input. Injected text is sanitized (instruction-override and role-switch sentences removed, system markers stripped, length capped) and placed in the user message only — never in the system role. A "View injection" button shows exactly what was sent. 收集的提示词属于不可信输入：注入前会清洗（删指令劫持与角色切换句、剥系统标记、限长），并且只进用户消息、绝不进 system 角色；「查看本次注入」按钮可核对实际发送内容。
+- **Transparent controls / 透明开关** — `PROMPT_LIBRARY_INJECT=0` disables injection entirely; `PROMPT_LIBRARY_TOP_N` sets how many examples are used. `PROMPT_LIBRARY_INJECT=0` 可彻底关闭注入，`PROMPT_LIBRARY_TOP_N` 控制注入条数。
+- **New API namespace / 新 API 命名空间** — `/api/v1/prompts` (list/create/get/patch/delete/effective/import/export) with pagination, tag filtering and proper 201/204/Location semantics. Existing `/api/*` endpoints unchanged. 新增 `/api/v1/prompts` 系列接口（列表/新增/查询/修改/删除/生效预览/导入/导出），含分页、标签筛选与规范的 201/204/Location；原有 `/api/*` 接口不变。
+- **Tests / 测试** — 123 passing, up from 84; covers CRUD, score ordering, sanitization against injection patterns, system-role isolation, import/export and the REST contract. 123 项通过（原 84 项）；覆盖增删改查、评分排序、注入句清洗、system 角色隔离、导入导出与 REST 契约。
+
 ## v0.2.1 — 2026-12-08
 
 - **Restorable breakdown history / 拆解历史可直接恢复** — Each breakdown record now stores the full result (cards, edited prompts, markdown). Opening it from history restores the finished cards instead of only refilling the script and forcing another model call. 每条拆解记录现在保存完整结果（卡片、编辑过的提示词、Markdown）。从历史点开会直接恢复结果卡片，不再只回填剧本、逼你重跑一次模型。
