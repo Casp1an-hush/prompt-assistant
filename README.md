@@ -256,6 +256,7 @@ Automated tests cover the core logic, fully isolated in temp directories — no 
 | `test_demo.py` | Offline demo: four sections, parse round-trip, scene inference, chunked stream equals full parse · 离线演示：四段、解析往返、戏份判定、分块流式与整段一致 |
 | `test_promptlib.py` | Library CRUD, score ordering, sanitization against injection patterns, system-role isolation, import/export · 提示词库增删改查、评分排序、注入句清洗、system 角色隔离、导入导出 |
 | `test_promptlib_api.py` | `/api/v1/prompts` REST contract: pagination, tag filter, effective preview, 201/204 semantics · `/api/v1/prompts` REST 契约：分页、标签筛选、生效预览、201/204 语义 |
+| `test_changelog_sync.py` | Changelog parsing, bilingual bullet splitting, version ordering, row insertion, idempotency and `--check` without writes · 更新日志解析、双语要点切分、版本排序、行插入、幂等性与只读检查 |
 
 ```bash
 pip install -r requirements-dev.txt
@@ -264,6 +265,21 @@ pytest -q
 
 GitHub Actions runs the same suite on Python 3.10 / 3.12 / 3.14 for every push and PR; the `tests` badge above is that workflow's status.
 每次 push / PR 时 GitHub Actions 在 Python 3.10 / 3.12 / 3.14 三个版本上跑同一套测试，顶部 `tests` 徽章即该工作流状态。
+
+### Keeping the changelog docx in sync · 让更新日志 docx 跟着代码走
+
+`CHANGELOG.md` is the single source of truth; `tools/changelog_sync.py` derives the version table of a `.docx` changelog from it, and a post-commit hook runs that sync automatically.
+`CHANGELOG.md` 是唯一源头，`tools/changelog_sync.py` 由它生成 docx 里的版本表，提交后钩子会自动执行同步。
+
+```bash
+./tools/install_git_hooks.sh              # enable once per clone · 每个 clone 启用一次
+python tools/changelog_sync.py            # sync now · 立刻同步
+python tools/changelog_sync.py --check    # exit 1 when stale, for CI · 滞后则退出码 1
+python tools/changelog_sync.py --force    # rewrite existing rows too · 连已有版本行一起重写
+```
+
+The hook never blocks a commit: if the commit touched `CHANGELOG.md` it syncs the docx, and if it touched code without touching the changelog it only prints a reminder. Existing rows are left as written, so hand-polished wording survives; set `CHANGELOG_DOCX` to point at a different target file.
+钩子不阻断提交：动了 `CHANGELOG.md` 就同步 docx，只动代码则只打印提醒；已有版本行默认不覆盖，手工润色过的措辞会保留；目标文件可用环境变量 `CHANGELOG_DOCX` 指定。
 
 ## Known limits · 已知局限
 
